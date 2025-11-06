@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Assignment 6 — Travel Agency (Modified)</title>
+  <style>
+    :root{--brand:#0066cc;--accent:#00a3ff;--muted:#666}
+    *{box-sizing:border-box}
+    body{font-family:Inter,Segoe UI,Roboto,Arial;line-height:1.5;margin:0;color:#222}
+    header{background:linear-gradient(90deg,var(--brand),#004b8f);color:#fff;padding:18px}
+    header h1{margin:0;font-size:1.4rem}
+    nav{display:flex;gap:8px;justify-content:center;padding:10px;background:#0b3b66}
+    nav a{color:#dbeafe;padding:10px 12px;border-radius:6px;text-decoration:none}
+    nav a.active{background:var(--accent);color:#002b45;font-weight:600}
+    .container{max-width:1000px;margin:20px auto;padding:0 16px}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:20px}
+    .card{background:#fff;border-radius:8px;padding:16px;box-shadow:0 6px 18px rgba(12,30,60,.06)}
+    h2{margin-top:0;color:var(--brand)}
+
+    /* packages table */
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{border:1px solid #e6eef8;padding:8px;text-align:left}
+    th{background:#f1f9ff}
+
+    /* form */
+    label{display:block;font-size:.9rem;margin-top:10px;color:var(--muted)}
+    input,select,textarea{width:100%;padding:8px;border:1px solid #d0e4fb;border-radius:6px;margin-top:6px}
+    .row{display:flex;gap:12px}
+    .row .col{flex:1}
+    button{background:var(--brand);color:white;border:none;padding:10px 14px;border-radius:6px;cursor:pointer;margin-top:12px}
+    button:disabled{opacity:.5;cursor:not-allowed}
+
+    /* gallery */
+    .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:8px}
+    .thumb{position:relative;overflow:hidden;border-radius:8px;cursor:pointer}
+    .thumb img{width:100%;height:110px;object-fit:cover;display:block}
+    .thumb figcaption{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.45);color:white;padding:4px 6px;border-radius:4px;font-size:.8rem}
+
+    /* modal */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+    .modal.open{display:flex}
+    .modal .box{background:#fff;border-radius:8px;padding:12px;max-width:90%;max-height:90%;display:flex;flex-direction:column;gap:8px}
+    .modal img{max-width:calc(100vw - 80px);max-height:calc(80vh);display:block;border-radius:6px}
+    .modal .meta{display:flex;justify-content:space-between;align-items:center}
+
+    footer{padding:14px;text-align:center;color:#666;margin-top:34px}
+
+    /* small screens */
+    @media (max-width:880px){
+      .grid{grid-template-columns:1fr}
+      .card{padding:12px}
+    }
+    /* layout toggles */
+    .gallery.grid-layout{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+    .gallery.list-layout{grid-template-columns:1fr}
+    .gallery.list-layout .thumb img{height:160px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ExploreWorld — Assignment 6 (Modified)</h1>
+  </header>
+
+  <nav id="mainNav">
+    <a href="#home" data-nav>Home</a>
+    <a href="#packages" data-nav>Packages</a>
+    <a href="#booking" data-nav>Booking</a>
+    <a href="#gallery" data-nav>Gallery</a>
+    <a href="#contact" data-nav>Contact</a>
+  </nav>
+
+  <main class="container">
+    <section id="home" class="card" style="margin-bottom:18px">
+      <h2>Assignment 6 — Enhancements</h2>
+      <p>This single-page demo implements the requirements: packages rendered from a JS array, final price computed in JS using operators/flow, a booking price estimator with live updates and validation, a data-attribute driven gallery with modal, and navigation active highlighting + scroll behavior. Use the controls on the right to test the estimator.</p>
+    </section>
+
+    <div class="grid">
+      <div>
+        <!-- PACKAGES -->
+        <section id="packages" class="card">
+          <h2>Tour Packages</h2>
+          <p>Data-driven packages table. Final Price column is computed using seasonal multipliers & weekend surcharge.</p>
+          <div style="overflow:auto">
+            <table id="packagesTable" aria-live="polite">
+              <thead>
+                <tr><th>ID</th><th>Destination</th><th>Duration (days)</th><th>Base Price (INR)</th><th>Season</th><th>Final Price (INR)</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- GALLERY -->
+        <section id="gallery" class="card" style="margin-top:18px">
+          <h2>Gallery</h2>
+          <p>Thumbnails use <code>data-large</code> to point to high-res images. Clicking opens modal.</p>
+
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+            <label style="margin:0">Layout:</label>
+            <button id="toggleGridBtn" type="button">Toggle Grid/List</button>
+            <button id="modifyAttrsBtn" type="button">Modify THUMB attributes (demo)</button>
+          </div>
+
+          <div id="galleryGrid" class="gallery grid-layout" aria-live="polite"></div>
+        </section>
+
+        <!-- CONTACT -->
+        <section id="contact" class="card" style="margin-top:18px">
+          <h2>Contact / About</h2>
+          <p>ExploreWorld is a demo travel agency for this assignment. Follow:</p>
+          <p><a href="#">Instagram</a> | <a href="#">LinkedIn</a> | <a href="#">Facebook</a></p>
+        </section>
+      </div>
+
+      <aside class="card">
+        <!-- BOOKING FORM & ESTIMATOR -->
+        <section id="booking">
+          <h2>Booking (Price Estimator)</h2>
+          <form id="bookingForm" novalidate>
+            <label for="name">Name *</label>
+            <input id="name" name="name" required />
+
+            <label for="packageSelect">Select Package *</label>
+            <select id="packageSelect" required>
+              <option value="">-- choose a package --</option>
+            </select>
+
+            <div class="row">
+              <div class="col">
+                <label for="checkIn">Check-in *</label>
+                <input id="checkIn" type="date" required />
+              </div>
+              <div class="col">
+                <label for="checkOut">Check-out *</label>
+                <input id="checkOut" type="date" required />
+              </div>
+            </div>
+
+            <label for="guests">Guests</label>
+            <select id="guests">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+
+            <label for="promo">Promo Code</label>
+            <input id="promo" placeholder="e.g. EARLYBIRD or FESTIVE" />
+
+            <div style="margin-top:10px">
+              <strong>Estimated Nights:</strong> <span id="nightsDisplay">-</span><br>
+              <strong>Subtotal:</strong> ₹<span id="subtotal">0</span><br>
+              <strong>Discount / Surcharges:</strong> ₹<span id="adjustments">0</span><br>
+              <strong>Total Estimated:</strong> ₹<span id="totalDisplay">0</span>
+            </div>
+
+            <button id="submitBtn" type="submit" disabled>Submit Booking</button>
+          </form>
+
+          <p style="margin-top:10px;font-size:.9rem;color:var(--muted)">Form submit is disabled if required fields are invalid. The estimator updates live on input changes.</p>
+        </section>
+      </aside>
+    </div>
+
+  </main>
+
+  <!-- modal -->
+  <div id="modal" class="modal" role="dialog" aria-hidden="true">
+    <div class="box" role="document">
+      <div class="meta"><strong id="modalTitle">Image</strong><button id="closeModal">Close</button></div>
+      <img id="modalImg" src="" alt="" />
+      <p id="modalCaption" style="margin:0;color:var(--muted)"></p>
+    </div>
+  </div>
+
+  <footer>
+    &copy; 2025 ExploreWorld — Assignment 6 demo
+  </footer>
+
+  <script>
+    /*************************************************************************
+     * Data: packages array
+     * Each object: { id, destination, durationDays, basePrice, season }
+     *************************************************************************/
+    const packages = [
+      { id: 'PKG001', destination: 'Bali, Indonesia', durationDays: 6, basePrice: 65000, season: 'shoulder' },
+      { id: 'PKG002', destination: 'Switzerland', durationDays: 8, basePrice: 180000, season: 'peak' },
+      { id: 'PKG003', destination: 'Dubai, UAE', durationDays: 5, basePrice: 75000, season: 'peak' },
+      { id: 'PKG004', destination: 'Goa, India', durationDays: 4, basePrice: 22000, season: 'low' }
+    ];
+
+    /*************************************************************************
+     * Utilities: compute seasonal multiplier & final price
+     * Demonstrates operators, if/switch, arithmetic
+     *************************************************************************/
+    function getSeasonMultiplier(season){
+      // Use switch-case (control flow) to return multiplier
+      switch((season || '').toLowerCase()){
+        case 'low': return 0.9;       // off-season discount
+        case 'shoulder': return 1.0;  // normal
+        case 'peak': return 1.25;     // peak season markup
+        default: return 1.0;
+      }
+    }
+
+    function computeFinalPrice(pkg){
+      // base * seasonMultiplier
+      const seasonMult = getSeasonMultiplier(pkg.season);
+      let price = pkg.basePrice * seasonMult;
+
+      // weekend surcharge example: flat +10% if package includes weekend nights (we'll approximate here using durationDays)
+      // Demonstrates if/else and arithmetic operators
+      if(pkg.durationDays >= 7){
+        // long tours may have added premium
+        price = price * 1.08; // +8%
+      }
+
+      // round to nearest rupee
+      return Math.round(price);
+    }
+
+    /*************************************************************************
+     * Render packages table using loops
+     *************************************************************************/
+    function renderPackagesTable(){
+      const tbody = document.querySelector('#packagesTable tbody');
+      tbody.innerHTML = '';
+      for(const pkg of packages){
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${pkg.id}</td>
+          <td>${pkg.destination}</td>
+          <td>${pkg.durationDays}</td>
+          <td>₹${pkg.basePrice.toLocaleString()}</td>
+          <td>${pkg.season}</td>
+          <td>₹${computeFinalPrice(pkg).toLocaleString()}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    /*************************************************************************
+     * Fill package select in booking form and set data-* attributes for thumbnails
+     *************************************************************************/
+    function populatePackageSelect(){
+      const sel = document.getElementById('packageSelect');
+      for(const pkg of packages){
+        const opt = document.createElement('option');
+        opt.value = pkg.id;
+        opt.textContent = ${pkg.destination} — ${pkg.durationDays}d — ₹${pkg.basePrice.toLocaleString()};
+        // attach data attributes to option (demonstrates reading data-* later)
+        opt.dataset.basePrice = pkg.basePrice;
+        opt.dataset.season = pkg.season;
+        sel.appendChild(opt);
+      }
+    }
+
+    /*************************************************************************
+     * Gallery data: thumbnail items
+     * Each item has data-large attribute (attribute-driven modal requirement)
+     *************************************************************************/
+    const galleryItems = [
+      { id: 'G1', thumb: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&q=60',
+        large: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1600&q=80',
+        caption: 'Bali - Beach Sunset' },
+      { id: 'G2', thumb: 'https://images.unsplash.com/photo-1504198266285-165a11f2e5c3?w=600&q=60',
+        large: 'https://images.unsplash.com/photo-1504198266285-165a11f2e5c3?w=1600&q=80',
+        caption: 'Swiss Alps - Snowy peaks' },
+      { id: 'G3', thumb: 'https://images.unsplash.com/photo-1504274066651-8d31a536b11a?w=600&q=60',
+        large: 'https://images.unsplash.com/photo-1504274066651-8d31a536b11a?w=1600&q=80',
+        caption: 'Dubai - City skyline' },
+      { id: 'G4', thumb: 'https://images.unsplash.com/photo-1549880338-65ddcdfd017b?w=600&q=60',
+        large: 'https://images.unsplash.com/photo-1549880338-65ddcdfd017b?w=1600&q=80',
+        caption: 'Goa - Golden sands' }
+    ];
+
+    function renderGallery(){
+      const container = document.getElementById('galleryGrid');
+      container.innerHTML = '';
+      for(const item of galleryItems){
+        const fig = document.createElement('figure');
+        fig.className = 'thumb';
+        // data-large stored on the figure element (attribute-driven)
+        fig.setAttribute('data-large', item.large);
+        fig.setAttribute('data-caption', item.caption);
+        fig.setAttribute('data-id', item.id);
+
+        // thumbnail img
+        const img = document.createElement('img');
+        img.src = item.thumb;
+        img.alt = item.caption;
+        img.loading = 'lazy';
+        fig.appendChild(img);
+
+        const cap = document.createElement('figcaption');
+        cap.textContent = item.caption;
+        fig.appendChild(cap);
+
+        // click -> open modal
+        fig.addEventListener('click', onThumbClick);
+
+        container.appendChild(fig);
+      }
+    }
+
+    /*************************************************************************
+     * Modal logic: set <img> src from data-large, set alt/title accordingly
+     *************************************************************************/
+    const modal = document.getElementById('modal');
+    const modalImg = document.getElementById('modalImg');
+    const modalCaption = document.getElementById('modalCaption');
+    const modalTitle = document.getElementById('modalTitle');
+    const closeModalBtn = document.getElementById('closeModal');
+
+    function onThumbClick(e){
+      const fig = e.currentTarget;
+      const large = fig.dataset.large;
+      const caption = fig.dataset.caption || '';
+      modalImg.src = large;
+      modalImg.alt = caption;
+      modalCaption.textContent = caption;
+      modalTitle.textContent = caption;
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden','false');
+
+      // Demonstrate reading & modifying attributes via JS (requirement)
+      // We'll temporarily set a data-last-opened attribute on the thumbnail
+      const now = new Date().toISOString();
+      fig.dataset.lastOpened = now; // modify attribute
+    }
+
+    closeModalBtn.addEventListener('click', ()=>{ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); });
+    modal.addEventListener('click', (ev)=>{ if(ev.target === modal) { modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); } });
+
+    /*************************************************************************
+     * Booking estimator: date math, guests multiplier, promoCode switch/case
+     *************************************************************************/
+    const checkInEl = document.getElementById('checkIn');
+    const checkOutEl = document.getElementById('checkOut');
+    const guestsEl = document.getElementById('guests');
+    const promoEl = document.getElementById('promo');
+    const packageSelect = document.getElementById('packageSelect');
+
+    const nightsDisplay = document.getElementById('nightsDisplay');
+    const subtotalEl = document.getElementById('subtotal');
+    const adjustmentsEl = document.getElementById('adjustments');
+    const totalDisplay = document.getElementById('totalDisplay');
+    const submitBtn = document.getElementById('submitBtn');
+    const bookingForm = document.getElementById('bookingForm');
+
+    function parseDateInput(value){
+      if(!value) return null;
+      // treat as local date (YYYY-MM-DD)
+      const parts = value.split('-');
+      return new Date(parts[0], parts[1]-1, parts[2]);
+    }
+
+    function nightsBetween(checkIn, checkOut){
+      if(!checkIn || !checkOut) return 0;
+      const msPerDay = 1000*60*60*24;
+      const diff = (checkOut - checkIn) / msPerDay;
+      return Math.max(0, Math.round(diff));
+    }
+
+    function hasWeekendBetween(checkIn, checkOut){
+      if(!checkIn || !checkOut) return false;
+      let d = new Date(checkIn);
+      while(d < checkOut){
+        const day = d.getDay(); // 0 sunday,6 saturday
+        if(day===0 || day===6) return true;
+        d.setDate(d.getDate()+1);
+      }
+      return false;
+    }
+
+    function getSelectedPackageById(id){
+      return packages.find(p => p.id === id) || null;
+    }
+
+    function computeEstimate(){
+      const pkgId = packageSelect.value;
+      const pkg = getSelectedPackageById(pkgId);
+      const checkInDate = parseDateInput(checkInEl.value);
+      const checkOutDate = parseDateInput(checkOutEl.value);
+      const nights = nightsBetween(checkInDate, checkOutDate);
+      const guests = Number(guestsEl.value);
+      const promo = (promoEl.value || '').trim().toUpperCase();
+
+      nightsDisplay.textContent = nights || 0;
+
+      if(!pkg || nights <= 0){
+        subtotalEl.textContent = '0';
+        adjustmentsEl.textContent = '0';
+        totalDisplay.textContent = '0';
+        return;
+      }
+
+      // Subtotal = basePrice per package * (nights / pkg.durationDays)
+      // A simple proportional pricing: price per night = basePrice / durationDays
+      const pricePerNight = pkg.basePrice / Math.max(1, pkg.durationDays);
+      let subtotal = Math.round(pricePerNight * nights);
+
+      // guests multiplier: +20% if guests > 2
+      let guestMultiplier = 1;
+      if(guests > 2) guestMultiplier += 0.20;
+
+      // seasonal multiplier from package season
+      const seasonMultiplier = getSeasonMultiplier(pkg.season);
+
+      // weekend surcharge: if any weekend nights, add +10%
+      const weekendSurchargePct = hasWeekendBetween(checkInDate, checkOutDate) ? 0.10 : 0;
+
+      // Apply multipliers
+      let adjusted = Math.round(subtotal * guestMultiplier * seasonMultiplier);
+
+      // Apply weekend surcharge
+      const weekendAdd = Math.round(adjusted * weekendSurchargePct);
+      adjusted += weekendAdd;
+
+      // Promo code handling using switch/case
+      let promoDiscount = 0;
+      switch(promo){
+        case 'EARLYBIRD': promoDiscount = 0.10; break; // 10% off
+        case 'FESTIVE': promoDiscount = 0.15; break;   // 15% off
+        case 'STUDENT': promoDiscount = 0.12; break;   // 12% off
+        case '': promoDiscount = 0; break;
+        default: promoDiscount = 0; break; // unknown code
+      }
+
+      const discountAmount = Math.round(adjusted * promoDiscount);
+      const total = adjusted - discountAmount;
+
+      subtotalEl.textContent = subtotal.toLocaleString();
+      adjustmentsEl.textContent = (weekendAdd - discountAmount).toLocaleString();
+      totalDisplay.textContent = total.toLocaleString();
+
+      // return numeric total for further checks if needed
+      return { nights, subtotal, weekendAdd, discountAmount, total };
+    }
+
+    /*************************************************************************
+     * Form validation: ensure name present, package selected, dates valid and nights>0
+     * Disable submit button if invalid
+     *************************************************************************/
+    function validateForm(){
+      const name = document.getElementById('name').value.trim();
+      const pkgId = packageSelect.value;
+      const checkInDate = parseDateInput(checkInEl.value);
+      const checkOutDate = parseDateInput(checkOutEl.value);
+      const nights = nightsBetween(checkInDate, checkOutDate);
+
+      const valid = name.length > 0 && pkgId !== '' && nights > 0;
+      submitBtn.disabled = !valid;
+      return valid;
+    }
+
+    // Listen to inputs to update estimator and validation
+    [checkInEl, checkOutEl, guestsEl, promoEl, packageSelect].forEach(el => el.addEventListener('input', ()=>{ computeEstimate(); validateForm(); }));
+    document.getElementById('name').addEventListener('input', ()=>validateForm());
+
+    bookingForm.addEventListener('submit', function(e){
+      e.preventDefault();
+      if(!validateForm()) return;
+      const estimate = computeEstimate();
+      alert(Booking submitted! Estimated total: ₹${estimate.total.toLocaleString()}.);
+      bookingForm.reset();
+      computeEstimate();
+      validateForm();
+    });
+
+    /*************************************************************************
+     * Nav highlight + scroll behaviour (add/remove active class based on section in view)
+     *************************************************************************/
+    const navLinks = document.querySelectorAll('nav a[data-nav]');
+    function setActiveNavForHash(){
+      const hash = location.hash || '#home';
+      navLinks.forEach(a => {
+        if(a.getAttribute('href') === hash) a.classList.add('active');
+        else a.classList.remove('active');
+      });
+    }
+
+    // On click, smooth scroll to section and set active class
+    navLinks.forEach(a=>{
+      a.addEventListener('click', function(ev){
+        ev.preventDefault();
+        const targetId = this.getAttribute('href').slice(1);
+        const target = document.getElementById(targetId);
+        target.scrollIntoView({behavior:'smooth',block:'start'});
+        history.replaceState(null, '', #${targetId});
+        setActiveNavForHash();
+      });
+    });
+
+    // On scroll, highlight the section currently near the top
+    const sections = document.querySelectorAll('main section[id], main aside, main div[id]');
+    function onScroll(){
+      let current = '#home';
+      const offset = 80; // header offset
+      for(const s of document.querySelectorAll('main section[id], main aside')){
+        const rect = s.getBoundingClientRect();
+        if(rect.top - offset <= 0){ current = #${s.id}; }
+      }
+      history.replaceState(null, '', current);
+      setActiveNavForHash();
+    }
+    window.addEventListener('scroll', throttle(onScroll, 200));
+
+    function throttle(fn, wait){
+      let time = Date.now();
+      return function(){
+        if((time + wait - Date.now()) < 0){
+          fn();
+          time = Date.now();
+        }
+      }
+    }
+
+    /*************************************************************************
+     * Small helper buttons: toggle grid/list layout & demonstrate attribute modification
+     *************************************************************************/
+    const toggleGridBtn = document.getElementById('toggleGridBtn');
+    const galleryGridEl = document.getElementById('galleryGrid');
+    toggleGridBtn.addEventListener('click', ()=>{
+      if(galleryGridEl.classList.contains('grid-layout')){
+        galleryGridEl.classList.remove('grid-layout');
+        galleryGridEl.classList.add('list-layout');
+        toggleGridBtn.textContent = 'Switch to Grid';
+      } else {
+        galleryGridEl.classList.remove('list-layout');
+        galleryGridEl.classList.add('grid-layout');
+        toggleGridBtn.textContent = 'Switch to List';
+      }
+    });
+
+    const modifyAttrsBtn = document.getElementById('modifyAttrsBtn');
+    modifyAttrsBtn.addEventListener('click', ()=>{
+      // For demo: append " — Viewed" to figcaption for any thumbnail that has been opened once
+      const thumbs = document.querySelectorAll('#galleryGrid .thumb');
+      thumbs.forEach(t => {
+        if(t.dataset.lastOpened){
+          const figcap = t.querySelector('figcaption');
+          if(!figcap.textContent.includes('— Viewed')) figcap.textContent = figcap.textContent + ' — Viewed';
+        }
+      });
+    });
+
+    /*************************************************************************
+     * Init
+     *************************************************************************/
+    function init(){
+      renderPackagesTable();
+      populatePackageSelect();
+      renderGallery();
+      setActiveNavForHash();
+      computeEstimate();
+      validateForm();
+    }
+
+    // run init when DOM ready
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
